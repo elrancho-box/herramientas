@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Ritmos de carrera · El Rancho</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧰</text></svg>">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script><script src="assets/common.js"></script>
+</head><body>
+<div class="top"><a href="./">← Herramientas</a><a id="abrir" hidden target="_blank" rel="noopener">⤢ Pantalla completa</a></div>
+<h1>🏃 Ritmos de carrera</h1>
+<div class="card">
+  <h2>1 · Ritmo, tiempo y distancia</h2>
+  <p class="small muted" style="margin-top:-6px">Rellena dos y te calcula el tercero.</p>
+  <div class="field"><label for="c-ritmo">Ritmo (min:seg por km)</label><input id="c-ritmo" inputmode="decimal" placeholder="5:00"></div>
+  <div class="row">
+    <div class="field"><label for="c-dist">Distancia (m)</label><input id="c-dist" inputmode="numeric" placeholder="600"></div>
+    <div class="field"><label for="c-tiempo">Tiempo (min:seg)</label><input id="c-tiempo" inputmode="decimal" placeholder="3:00"></div>
+  </div>
+  <div class="seg"><button type="button" class="btn prim" id="c-go">Calcular</button><button type="button" class="btn" id="c-clr">Borrar</button></div>
+  <p id="c-msg" class="small muted" style="margin:10px 0 0"></p>
+</div>
+
+<div class="card">
+  <h2>2 · Parciales del box</h2>
+  <div class="field"><label for="p-ritmo">Ritmo (min:seg por km)</label><input id="p-ritmo" inputmode="decimal" placeholder="5:00"></div>
+  <div id="p-out"></div>
+</div>
+
+<div class="card">
+  <h2>3 · Objetivo Hyrox</h2>
+  <div class="row">
+    <div class="field"><label for="h-total">Tiempo objetivo (h:mm:ss)</label><input id="h-total" inputmode="decimal" placeholder="1:20:00"></div>
+    <div class="field"><label for="h-pct">% del tiempo corriendo</label><input id="h-pct" inputmode="numeric" value="50"></div>
+  </div>
+  <div id="h-out"></div>
+  <p class="small muted" style="margin:8px 0 0">8 km de carrera en total (8 × 1 km). El resto del tiempo son estaciones y transiciones. Ajusta el % a cada atleta.</p>
+</div>
+
+<div class="card">
+  <h2>4 · Zonas por un test de 1 km</h2>
+  <div class="field"><label for="z-test">Tiempo en 1 km a tope (min:seg)</label><input id="z-test" inputmode="decimal" placeholder="3:45"></div>
+  <div id="z-out"></div>
+  <p class="small muted" style="margin:8px 0 0">Rangos orientativos a partir de porcentajes fijos del ritmo del test. No es una prueba de laboratorio.</p>
+</div>
+<script>
+// Ritmo admite "5:00", "5.00", "5,00", "5'00"
+const ritmoSeg = v => { const s = parseTiempo(v); return s > 0 && s < 60 && !/[:.,']/.test(v) ? s * 60 : s; };
+const PARC = [[200,'200 m'],[400,'400 m'],[600,'600 m'],[800,'800 m'],[1000,'Vuelta a la manzana (1.000 m)']];
+// 1
+$('#c-go').onclick = () => {
+  const r = ritmoSeg($('#c-ritmo').value), d = num($('#c-dist').value), t = parseTiempo($('#c-tiempo').value);
+  const ok = [r > 0, d > 0, t > 0], n = ok.filter(Boolean).length, msg = $('#c-msg');
+  if (n < 2) { msg.textContent = 'Faltan datos: rellena dos de los tres.'; return; }
+  if (n === 3) { msg.textContent = 'Has rellenado los tres. Borra el que quieras calcular.'; return; }
+  if (!ok[0]) $('#c-ritmo').value = fmtTiempo(t / (d / 1000));
+  else if (!ok[1]) $('#c-dist').value = Math.round(t / r * 1000);
+  else $('#c-tiempo').value = fmtTiempo(r * d / 1000);
+  msg.textContent = '';
+};
+$('#c-clr').onclick = () => { ['#c-ritmo','#c-dist','#c-tiempo'].forEach(s => $(s).value = ''); $('#c-msg').textContent = ''; };
+// 2
+const parc = () => { const r = ritmoSeg($('#p-ritmo').value);
+  $('#p-out').innerHTML = r > 0 ? PARC.map(([m, l]) => `<div class="res"><span class="l">${l}</span><span class="v">${fmtTiempo(r * m / 1000)}</span></div>`).join('') : ''; };
+$('#p-ritmo').addEventListener('input', parc);
+// 3
+const hyrox = () => { const T = parseTiempo($('#h-total').value), pct = num($('#h-pct').value);
+  if (!(T > 0) || !(pct > 0 && pct <= 100)) { $('#h-out').innerHTML = ''; return; }
+  const run = T * pct / 100, ritmo = run / 8;
+  $('#h-out').innerHTML = `<div class="muted">Ritmo necesario</div><div class="big">${fmtTiempo(ritmo)} /km</div>
+    <div class="res"><span class="l">Tiempo corriendo (8 km)</span><span class="v">${fmtTiempo(run)}</span></div>
+    <div class="res"><span class="l">Estaciones y transiciones</span><span class="v">${fmtTiempo(T - run)}</span></div>
+    <div class="res"><span class="l">400 m a ese ritmo</span><span class="v">${fmtTiempo(ritmo * 0.4)}</span></div>`; };
+['#h-total','#h-pct'].forEach(s => $(s).addEventListener('input', hyrox));
+// 4  factores sobre el ritmo del test (más alto = más lento)
+const ZONAS = [['🔵 Suave (rodaje, recuperación)', 1.30, 1.45], ['🟡 Umbral (ritmo sostenido)', 1.12, 1.18], ['🔴 Intervalos (400–800 m)', 1.02, 1.08]];
+const zonas = () => { const t = parseTiempo($('#z-test').value);
+  $('#z-out').innerHTML = t > 0 ? '<table><tr><th>Zona</th><th>Por km</th><th>400 m</th></tr>' + ZONAS.map(([n, a, b]) =>
+    `<tr><td>${n}</td><td class="k" style="font-size:1.15rem">${fmtTiempo(t * a)}–${fmtTiempo(t * b)}</td><td>${fmtTiempo(t * a * .4)}–${fmtTiempo(t * b * .4)}</td></tr>`).join('') + '</table>' : ''; };
+$('#z-test').addEventListener('input', zonas);
+</script>
+</body></html>

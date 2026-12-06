@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Timer de intervalos · El Rancho</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧰</text></svg>">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script><script src="assets/common.js"></script>
+</head><body>
+<div class="top"><a href="./">← Herramientas</a><a id="abrir" hidden target="_blank" rel="noopener">⤢ Pantalla completa</a></div>
+<h1>⏱️ Timer de intervalos</h1>
+<style>
+#pantalla{text-align:center;border-radius:var(--r);padding:20px 10px;background:var(--card);border:1px solid var(--line);margin-bottom:14px;transition:background .2s}
+#pantalla.trabajo{background:#123d22;border-color:var(--ok)}
+#pantalla.descanso{background:#3d1212;border-color:#ef4444}
+#pantalla.prep{background:#3a2a0a;border-color:var(--acc)}
+#reloj{font-size:min(28vw,9rem);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+#fase{font-size:1.4rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+#ronda{font-size:1.4rem;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.ctrl{display:flex;gap:10px}.ctrl .btn{font-size:1.4rem;padding:16px}
+.cfg[hidden],#config[hidden]{display:none}
+</style>
+<div id="pantalla"><div id="fase">Listo</div><div id="reloj">0:00</div><div id="ronda">&nbsp;</div></div>
+<div class="ctrl" style="margin-bottom:14px"><button class="btn ok" id="go">▶ Empezar</button><button class="btn" id="reset">↺ Reiniciar</button></div>
+<div class="card" id="config">
+  <div class="field"><label>Modo</label>
+    <div class="seg" id="modo"><button type="button" data-v="emom" class="on">EMOM</button><button type="button" data-v="tabata">Tabata</button><button type="button" data-v="amrap">AMRAP</button><button type="button" data-v="fortime">For time</button></div></div>
+  <div class="cfg" data-m="emom"><div class="row">
+    <div class="field"><label for="e-int">Cada (min)</label><select id="e-int"><option value="1">1 (EMOM)</option><option value="2">2 (E2MOM)</option><option value="3">3 (E3MOM)</option><option value="4">4 (E4MOM)</option><option value="5">5 (E5MOM)</option></select></div>
+    <div class="field"><label for="e-r">Rondas</label><input id="e-r" inputmode="numeric" value="10"></div></div></div>
+  <div class="cfg" data-m="tabata" hidden><div class="row3">
+    <div class="field"><label for="t-w">Trabajo (s)</label><input id="t-w" inputmode="numeric" value="20"></div>
+    <div class="field"><label for="t-d">Descanso (s)</label><input id="t-d" inputmode="numeric" value="10"></div>
+    <div class="field"><label for="t-r">Rondas</label><input id="t-r" inputmode="numeric" value="8"></div></div></div>
+  <div class="cfg" data-m="amrap" hidden><div class="field"><label for="a-min">Minutos</label><input id="a-min" inputmode="numeric" value="12"></div></div>
+  <div class="cfg" data-m="fortime" hidden><div class="field"><label for="f-cap">Time cap (min)</label><input id="f-cap" inputmode="numeric" value="15"></div></div>
+  <p class="small muted" style="margin:0">Cuenta atrás de 10 s antes de empezar. Pita en los 3 últimos segundos y en cada cambio. La pantalla no se apaga mientras corre. Sube el volumen del móvil.</p>
+</div>
+<script>
+let modo = 'emom', segs = [], idx = 0, t0 = 0, pausado = 0, corriendo = false, raf = 0, ultimoBip = -1, lock = null, ctx = null;
+segInit($('#modo'), v => { modo = v; $$('.cfg').forEach(c => c.hidden = c.dataset.m !== v); reset(); });
+const n = (s, d) => { const v = Math.round(num($(s).value)); return v > 0 ? v : d; };
+function plan() {
+  const s = [{ fase: 'prep', txt: 'Prepárate', dur: 10 }];
+  if (modo === 'emom') { const i = n('#e-int', 1) * 60, r = n('#e-r', 10); for (let k = 1; k <= r; k++) s.push({ fase: 'trabajo', txt: 'Trabajo', dur: i, ronda: `Ronda ${k} / ${r}` }); }
+  if (modo === 'tabata') { const w = n('#t-w', 20), d = n('#t-d', 10), r = n('#t-r', 8);
+    for (let k = 1; k <= r; k++) { s.push({ fase: 'trabajo', txt: 'Trabajo', dur: w, ronda: `Ronda ${k} / ${r}` }); if (k < r) s.push({ fase: 'descanso', txt: 'Descanso', dur: d, ronda: `Ronda ${k} / ${r}` }); } }
+  if (modo === 'amrap') s.push({ fase: 'trabajo', txt: 'AMRAP', dur: n('#a-min', 12) * 60 });
+  if (modo === 'fortime') s.push({ fase: 'trabajo', txt: 'For time', dur: n('#f-cap', 15) * 60, sube: true, ronda: `Time cap ${n('#f-cap', 15)}:00` });
+  return s;
+}
+function bip(f = 880, ms = 150) {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; o.type = 'square';
+    g.gain.setValueAtTime(.3, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + ms / 1000);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + ms / 1000); } catch (e) {}
+}
+async function wake(on) { try { if (on && 'wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); else if (!on && lock) { await lock.release(); lock = null; } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (corriendo && document.visibilityState === 'visible') wake(true); });
+function pinta(seg, quedan) {
+  $('#pantalla').className = seg ? seg.fase : '';
+  $('#fase').textContent = seg ? seg.txt : 'Terminado';
+  $('#ronda').innerHTML = seg && seg.ronda ? seg.ronda : '&nbsp;';
+  $('#reloj').textContent = seg && seg.sube ? fmtTiempo(Math.floor(seg.dur - quedan)) : fmtTiempo(Math.ceil(quedan));
+}
+function tick() {
+  const ahora = (performance.now() - t0) / 1000;
+  let acc = 0, i = 0; while (i < segs.length && ahora >= acc + segs[i].dur) { acc += segs[i].dur; i++; }
+  if (i >= segs.length) { pinta(null, 0); bip(660, 900); parar(); corriendo = false; segs = []; $('#go').textContent = '▶ Empezar'; $('#config').hidden = false; return; }
+  const seg = segs[i], quedan = acc + seg.dur - ahora, entero = Math.ceil(quedan);
+  if (i !== idx) { idx = i; bip(1320, 600); ultimoBip = -1; }
+  if (entero <= 3 && entero >= 1 && entero !== ultimoBip) { ultimoBip = entero; bip(880, 150); }
+  pinta(seg, quedan); raf = requestAnimationFrame(tick);
+}
+function parar() { cancelAnimationFrame(raf); wake(false); }
+function reset() {
+  parar(); corriendo = false; pausado = 0; idx = 0; segs = []; $('#go').textContent = '▶ Empezar'; $('#config').hidden = false;
+  const p = plan()[1]; pinta(p, p.dur); $('#pantalla').className = ''; $('#fase').textContent = 'Listo';
+  if (p.sube) $('#reloj').textContent = '0:00';
+}
+$('#go').onclick = () => {
+  if (!corriendo) {
+    if (!segs.length) { segs = plan(); idx = 0; ultimoBip = -1; t0 = performance.now(); } else t0 = performance.now() - pausado * 1000;
+    corriendo = true; bip(440, 60); wake(true); $('#go').textContent = '⏸ Pausa'; $('#config').hidden = true; tick();
+  } else { pausado = (performance.now() - t0) / 1000; corriendo = false; parar(); $('#go').textContent = '▶ Seguir'; }
+};
+$('#reset').onclick = reset;
+$$('#config input, #config select').forEach(e => e.addEventListener('input', () => { if (!corriendo && !segs.length) reset(); }));
+reset();
+</script>
+</body></html>

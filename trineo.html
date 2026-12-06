@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Peso en el trineo · El Rancho</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧰</text></svg>">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script><script src="assets/common.js"></script>
+</head><body>
+<div class="top"><a href="./">← Herramientas</a><a id="abrir" hidden target="_blank" rel="noopener">⤢ Pantalla completa</a></div>
+<h1>🛷 Peso en el trineo</h1>
+<div class="card">
+  <div class="field"><label for="peso">Peso a cargar (kg, sin contar el trineo)</label><input id="peso" inputmode="decimal" placeholder="100"></div>
+  <p class="small muted" style="margin:0" id="nota"></p>
+</div>
+<div class="card" id="out"><p class="muted" style="margin:0">Escribe el peso que quieres cargar.</p></div>
+<script>
+$('#nota').textContent = `El trineo vacío pesa ${fmt(R.trineo)} kg. Se usan primero los discos de ${fmt(R.discosTrineo[0])}.`;
+const calc = () => {
+  const p = num($('#peso').value);
+  if (!(p > 0)) { $('#out').innerHTML = '<p class="muted" style="margin:0">Escribe el peso que quieres cargar.</p>'; return; }
+  const r = repartir(p, R.discosTrineo), cargado = p - r.resto;
+  let h = `<div class="muted">Discos</div><div class="big">${agrupar(r.discos)}</div>${chips(r.discos)}
+    <div class="res" style="margin-top:10px"><span class="l">Cargado</span><span class="v">${fmt(cargado)} kg</span></div>
+    <div class="res"><span class="l">Total con trineo</span><span class="v">${fmt(cargado + R.trineo)} kg</span></div>`;
+  if (r.resto > 0.001) h = `<div class="warn">No sale exacto: quedan ${fmt(r.resto)} kg sin cargar.</div>` + h;
+  $('#out').innerHTML = h;
+};
+$('#peso').addEventListener('input', calc);
+</script>
+</body></html>
