@@ -12,6 +12,6 @@ window.RANCHO = {
   // Colores de los discos del box.
   colores: {
     25: '#d62828', 20: '#1d4ed8', 15: '#eab308', 10: '#16a34a', 5: '#6b7280',
-    2.5: '#cbd5e1', 1.25: '#cbd5e1'   // 2,5 y 1,25: color por confirmar
+    2.5: '#d62828', 1.25: '#1d4ed8'
   }
 };
