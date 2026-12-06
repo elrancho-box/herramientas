@@ -50,7 +50,7 @@ function chips(lista) {
   if (!lista.length) return '<span class="muted">Barra sola</span>';
   return '<div class="chips">' + lista.map(d => {
     const c = R.colores[d] || '#64748b';
-    const claro = ['#f5f5f5', '#eab308', '#9ca3af'].includes(c);
+    const claro = ['#eab308', '#cbd5e1'].includes(c);
     const h = Math.max(36, Math.min(76, 30 + d * 1.8));
     return `<span class="chip" style="background:${c};color:${claro ? '#111' : '#fff'};height:${h}px">${fmt(d)}</span>`;
   }).join('') + '</div>';

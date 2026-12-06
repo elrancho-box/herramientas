@@ -9,10 +9,9 @@ window.RANCHO = {
   barras: [20, 15],
   // Peso del trineo vacío (kg).
   trineo: 30,
-  // Colores de los discos (norma de competición).
+  // Colores de los discos del box.
   colores: {
-    25: '#d62828', 20: '#1d4ed8', 15: '#eab308', 10: '#16a34a',
-    5: '#f5f5f5', 2.5: '#d62828', 2: '#1d4ed8', 1.5: '#eab308',
-    1.25: '#9ca3af', 1: '#16a34a', 0.5: '#f5f5f5'
+    25: '#d62828', 20: '#1d4ed8', 15: '#eab308', 10: '#16a34a', 5: '#6b7280',
+    2.5: '#cbd5e1', 1.25: '#cbd5e1'   // 2,5 y 1,25: color por confirmar
   }
 };
